@@ -1,0 +1,11 @@
+.git
+.github
+.jekyll-cache
+.jekyll-metadata
+_site
+.bundle
+vendor
+.claude
+cc
+README.md
+LICENSE

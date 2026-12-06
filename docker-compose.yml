@@ -1,0 +1,8 @@
+# Local testing only — not used by the GitHub Pages deploy.
+# Usage: docker compose up --build, then open http://localhost:8080
+
+services:
+  billiards-kiosk:
+    build: .
+    ports:
+      - "8080:80"

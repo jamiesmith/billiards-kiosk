@@ -15,6 +15,9 @@ exclude:
   - README.md
   - runit.sh
   - vendor
+  - Dockerfile
+  - docker-compose.yml
+  - .dockerignore
 
 encoding: "utf-8"
 markdown: kramdown
