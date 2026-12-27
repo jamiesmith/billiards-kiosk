@@ -807,12 +807,20 @@ function buildPlayScorecards() {
     const winSlot = isEliminated(i)
       ? `<div class="eliminated-pill">Eliminated</div>`
       : `<button class="play-win-btn" onclick="playMode=false;D('win',${i})">🏆 Win</button>`;
-    // Tap the name to swap this player for someone in the queue — not
-    // offered for Elimination, which doesn't support queue rotation.
-    const nameAttrs = S.teams.length === 2 ? ` onclick="showSwapModal(${i})" style="cursor:pointer"` : '';
+    // Tap a player's name to swap them out for someone in the queue (or
+    // the other team); tap the "&" to just swap the two of them in place.
+    // Not offered for Elimination, which doesn't support queue rotation.
+    const swappable = S.teams.length === 2;
+    const nameHtml = swappable && t.players.length === 2
+      ? `<span style="cursor:pointer" onclick="showSwapModal(${i},0)">${x(t.players[0])}</span>
+         <span style="cursor:pointer;opacity:0.6;padding:0 0.15em" onclick="D('swapOrder',${i})">&amp;</span>
+         <span style="cursor:pointer" onclick="showSwapModal(${i},1)">${x(t.players[1])}</span>`
+      : swappable
+        ? `<span style="cursor:pointer" onclick="showSwapModal(${i})">${x(teamLabel(i))}</span>`
+        : x(teamLabel(i));
     return `
       <div class="score-card" style="border-color:${colors[i]};background:${bgAlpha[i]}">
-        <div class="sc-name"${nameAttrs}>${x(teamLabel(i))}</div>
+        <div class="sc-name">${nameHtml}</div>
         ${S.breakTeam === i && S.extras.solidsTeam == null && !anyBallHit ? '<div class="break-badge">Break</div>' : ''}
         ${ballHtml}
         ${playExtrasHtml}
