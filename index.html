@@ -521,12 +521,22 @@ function D(action, a, b) {
     // currently in that slot for someone from the queue, and sends the
     // outgoing player to the back of the line. Not offered for Elimination,
     // same as playNext/deferNext.
+    // If incoming is currently seated on the other team instead, it's a
+    // direct seat exchange between the two teams — no queue involved.
     case 'swapPlayer': {
       if (S.teams.length !== 2) break;
       const [si, incoming] = b;
       const outgoing = T[a].players[si];
-      dequeuePlayers([incoming]);
-      S.queue.push({ players: [outgoing] });
+      const other = a ^ 1;
+      const otherSi = T[other].players.indexOf(incoming);
+      if (otherSi !== -1) {
+        T[other].players[otherSi] = outgoing;
+        T[other].wins = 0;
+        T[other].shooterIdx = 0;
+      } else {
+        dequeuePlayers([incoming]);
+        S.queue.push({ players: [outgoing] });
+      }
       T[a].players[si] = incoming;
       T[a].wins = 0;
       T[a].shooterIdx = 0;
@@ -1039,6 +1049,7 @@ function showSwapModal(teamIdx, slotIdx) {
       <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
         <div class="modal">
           <p style="font-weight:700;font-size:1.1rem;margin-bottom:0.75rem">Who's swapping out?</p>
+          <button class="btn-ghost" style="width:100%;margin-bottom:0.75rem" onclick="D('swapOrder',${teamIdx});closeModal()">↔ Just swap order</button>
           <div style="display:flex;flex-direction:column;gap:0.6rem">
             ${team.players.map((p, si) => `
               <button class="btn-ghost" onclick="showSwapModal(${teamIdx},${si})">${x(p)}</button>`).join('')}
@@ -1051,34 +1062,47 @@ function showSwapModal(teamIdx, slotIdx) {
 
   const si = slotIdx || 0;
   const outgoing = team.players[si];
+  const otherIdx = teamIdx ^ 1;
+  const otherTeamPlayers = S.teams.length === 2 ? S.teams[otherIdx].players : [];
   const queueCandidates = S.queue.flatMap(e => e.players);
   // Nobody queued — offer anyone not already seated instead of a dead end.
   const usingQueue = queueCandidates.length > 0;
   const taken = new Set(S.teams.flatMap(t => t.players));
   const candidates = usingQueue ? queueCandidates : allPlayers().filter(p => !taken.has(p));
+  const pill = (p, color) => `
+    <button class="pill" ${color ? `style="border-color:${color}"` : ''} data-name="${xa(p)}" onclick="D('swapPlayer',${teamIdx},[${si},this.dataset.name]);closeModal()">
+      ${x(p)}
+    </button>`;
 
   // Only one real option — nothing to actually choose, so just do it.
-  if (candidates.length === 1) {
+  if (candidates.length === 1 && otherTeamPlayers.length === 0) {
     closeModal();
     D('swapPlayer', teamIdx, [si, candidates[0]]);
     return;
   }
 
-  const candidatesHtml = candidates.length > 0
-    ? `<div class="label" style="text-align:center">${usingQueue ? 'From the queue' : 'No one queued — pick anyone available'}</div>
+  const candidatesHtml = `
+    <div class="label" style="text-align:center">${usingQueue ? 'From the queue' : candidates.length > 0 ? 'No one queued — pick anyone available' : 'No one eligible — add someone new'}</div>
+    <div class="pills" style="justify-content:center">
+      ${candidates.map(p => pill(p)).join('')}
+      <button class="pill" style="border-style:dashed" onclick="promptSwapPlayer(${teamIdx},${si})">+ New…</button>
+    </div>`;
+
+  // Direct seat exchange with the other team — picking one of these swaps
+  // the two players in place instead of routing through the queue.
+  const otherTeamHtml = otherTeamPlayers.length > 0
+    ? `<div class="label" style="text-align:center;margin-top:0.75rem">Swap with ${x(teamLabel(otherIdx))}</div>
        <div class="pills" style="justify-content:center">
-        ${candidates.map(p => `
-          <button class="pill" data-name="${xa(p)}" onclick="D('swapPlayer',${teamIdx},[${si},this.dataset.name]);closeModal()">
-            ${x(p)}
-          </button>`).join('')}
-      </div>`
-    : `<p style="opacity:0.5;text-align:center;margin:0.5rem 0">No one eligible to swap in</p>`;
+         ${otherTeamPlayers.map(p => pill(p, TEAM_COLOR_VARS[otherIdx])).join('')}
+       </div>`
+    : '';
 
   root.innerHTML = `
     <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
       <div class="modal">
         <p style="font-weight:700;font-size:1.1rem;margin-bottom:0.75rem">Swap out ${x(outgoing)}</p>
         ${candidatesHtml}
+        ${otherTeamHtml}
         <button class="btn-ghost" style="width:100%;margin-top:0.75rem" onclick="closeModal()">Cancel</button>
       </div>
     </div>`;
@@ -1109,6 +1133,33 @@ function promptPlayer(ti) {
   input.focus();
 }
 window.promptPlayer = promptPlayer;
+
+// Same text-entry prompt as promptPlayer, but used from the swap modal:
+// the new name goes straight into the open slot instead of just the roster.
+function promptSwapPlayer(teamIdx, si) {
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <p>New player name</p>
+        <input id="prompt-input" type="text" placeholder="Name…" style="margin-bottom:0.75rem">
+        <div class="modal-btns">
+          <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+          <button class="btn-primary" id="prompt-ok">Swap in</button>
+        </div>
+      </div>
+    </div>`;
+  const input = document.getElementById('prompt-input');
+  const ok = document.getElementById('prompt-ok');
+  const submit = () => {
+    const n = input.value.trim();
+    if (n) { closeModal(); D('addAdHoc', n); D('swapPlayer', teamIdx, [si, n]); }
+  };
+  ok.onclick = submit;
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+  input.focus();
+}
+window.promptSwapPlayer = promptSwapPlayer;
 
 function modal(msg, onConfirm) {
   const root = document.getElementById('modal-root');
