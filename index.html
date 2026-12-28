@@ -1083,7 +1083,9 @@ function showSwapModal(teamIdx, slotIdx) {
     </button>`;
 
   // Only one real option — nothing to actually choose, so just do it.
-  if (candidates.length === 1 && otherTeamPlayers.length === 0) {
+  // (Cross-team swap is only an alternative worth pausing for when the
+  // team itself has partners; in 1-on-1 mode the opponent isn't a sub.)
+  if (candidates.length === 1 && (otherTeamPlayers.length === 0 || team.players.length === 1)) {
     closeModal();
     D('swapPlayer', teamIdx, [si, candidates[0]]);
     return;
